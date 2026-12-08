@@ -83,6 +83,10 @@
 
     socket = io({ transports: ["websocket"] });
     socket.on("connect_error", () => showErr("Could not reach the comms server."));
+    socket.on("kicked", () => {
+      leave();
+      showErr("Removed from the channel by the desk.");
+    });
     socket.on("signal", onSignal);
     socket.on("peer-joined", (p) => addPeer(p.id, p.name, true));
     socket.on("peer-left", (p) => removePeer(p.id));

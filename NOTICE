@@ -1,0 +1,34 @@
+Church Comms
+Copyright (c) 2026 EddieT76
+
+This product is licensed under the MIT License (see LICENSE).
+
+This distribution includes or uses the following third-party works.
+Full texts and URLs are listed in THIRD_PARTY.md.
+
+RNNoise
+  Copyright (c) 2017 Mozilla
+  Copyright (c) 2007-2017 Jean-Marc Valin
+  Copyright (c) 2005-2017 Xiph.Org Foundation
+  Copyright (c) 2003-2004 Mark Borgerding
+  License: BSD-3-Clause
+  See licenses/rnnoise-BSD-3-Clause.txt
+
+@jitsi/rnnoise-wasm
+  Copyright 8x8, Inc. / Jitsi contributors
+  License: Apache License 2.0
+  See licenses/jitsi-rnnoise-wasm-Apache-2.0.txt
+  Vendored at public/vendor/rnnoise-sync.js
+
+Express
+  Copyright (c) StrongLoop, IBM, and other contributors
+  Originally by TJ Holowaychuk
+  License: MIT
+
+Socket.IO (server and browser client)
+  Copyright (c) 2014-present Automattic / Socket.IO contributors
+  License: MIT
+
+node-qrcode
+  Copyright (c) 2012 Ryan Day
+  License: MIT

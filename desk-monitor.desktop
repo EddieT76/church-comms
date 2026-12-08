@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Church Comms Desk
+Comment=Moderator monitor for Church Comms
+Exec=/usr/bin/python3 /home/comms/web-intercom/desk-monitor.py
+Icon=audio-headset
+Terminal=false
+X-GNOME-Autostart-enabled=true
+StartupNotify=false

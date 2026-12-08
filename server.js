@@ -45,22 +45,34 @@ app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
 app.use(express.static(PUBLIC, { extensions: ["html"] }));
 
-app.get("/api/info", async (req, res) => {
-  const proto = req.secure || req.headers["x-forwarded-proto"] === "https" ? "https" : "https";
+async function infoPayload(req) {
   const host = (req.headers.host || "").split(":")[0] || lanIps()[0] || "localhost";
-  const urls = [
-    `https://${host}:${HTTPS_PORT}`,
-    ...lanIps().map((ip) => `https://${ip}:${HTTPS_PORT}`),
-  ];
+  const urls = [`https://${host}:${HTTPS_PORT}`, ...lanIps().map((ip) => `https://${ip}:${HTTPS_PORT}`)];
   const unique = [...new Set(urls)];
-  const qr = await QRCode.toDataURL(unique[0], { margin: 1, width: 320 });
-  res.json({
-    name: "web-intercom",
+  const qr = await QRCode.toDataURL(unique[0], { margin: 1, width: 360 });
+  return {
+    name: "church-comms",
     httpsPort: HTTPS_PORT,
     maxPeers: MAX_PEERS,
     urls: unique,
     qr,
-  });
+  };
+}
+
+function boardPayload() {
+  const list = [];
+  for (const [name, members] of rooms) {
+    list.push({
+      name,
+      members: [...members.entries()].map(([id, meta]) => ({ id, ...meta })),
+    });
+  }
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  return { rooms: list };
+}
+
+app.get("/api/info", async (req, res) => {
+  res.json(await infoPayload(req));
 });
 
 app.get("/api/qr", async (req, res) => {
@@ -69,8 +81,24 @@ app.get("/api/qr", async (req, res) => {
     res.status(400).json({ error: "url must be https://" });
     return;
   }
-  const qr = await QRCode.toDataURL(target, { margin: 1, width: 320 });
+  const qr = await QRCode.toDataURL(target, { margin: 1, width: 360 });
   res.json({ qr });
+});
+
+app.get("/api/board", (_req, res) => {
+  res.json(boardPayload());
+});
+
+app.post("/api/kick", (req, res) => {
+  const id = String(req.body?.id || "");
+  const sock = id && io.sockets.sockets.get(id);
+  if (!sock) {
+    res.status(404).json({ ok: false, error: "not found" });
+    return;
+  }
+  sock.emit("kicked", { reason: "Removed by desk" });
+  sock.disconnect(true);
+  res.json({ ok: true });
 });
 
 const tls = {
@@ -92,13 +120,17 @@ const io = new Server(httpsServer, {
   pingTimeout: 20000,
 });
 
-/** @type {Map<string, Map<string, { name: string, muted: boolean, ptt: boolean }>>} */
+/** @type {Map<string, Map<string, { name: string, muted: boolean, ptt: boolean, speaking: boolean, role: string }>>} */
 const rooms = new Map();
 
 function roster(room) {
   const members = rooms.get(room);
   if (!members) return [];
   return [...members.entries()].map(([id, meta]) => ({ id, ...meta }));
+}
+
+function emitBoard() {
+  io.to("mods").emit("board", boardPayload());
 }
 
 function leave(socket) {
@@ -112,12 +144,20 @@ function leave(socket) {
   socket.to(room).emit("peer-left", { id: socket.id });
   socket.leave(room);
   socket.data.room = null;
+  emitBoard();
 }
 
 io.on("connection", (socket) => {
-  socket.on("join", ({ room, name } = {}, cb) => {
+  socket.on("mod-hello", (cb) => {
+    socket.data.mod = true;
+    socket.join("mods");
+    cb?.({ ok: true, ...boardPayload() });
+    socket.emit("board", boardPayload());
+  });
+
+  socket.on("join", ({ room, name, role } = {}, cb) => {
     try {
-      room = String(room || "lounge")
+      room = String(room || "event")
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9_-]/g, "")
@@ -125,25 +165,41 @@ io.on("connection", (socket) => {
       name = String(name || "Phone")
         .trim()
         .slice(0, 32) || "Phone";
-      if (!room) room = "lounge";
+      if (!room) room = "event";
+      const isMod = role === "mod" || socket.data.mod;
 
       const existing = rooms.get(room) || new Map();
-      if (existing.size >= MAX_PEERS) {
+      const phones = [...existing.values()].filter((m) => m.role !== "mod").length;
+      if (!isMod && phones >= MAX_PEERS) {
         cb?.({ ok: false, error: `Room full (${MAX_PEERS} devices max)` });
         return;
       }
 
       if (socket.data.room) leave(socket);
 
-      existing.set(socket.id, { name, muted: true, ptt: true });
+      existing.set(socket.id, {
+        name,
+        muted: true,
+        ptt: true,
+        speaking: false,
+        role: isMod ? "mod" : "phone",
+      });
       rooms.set(room, existing);
       socket.data.room = room;
       socket.data.name = name;
+      socket.data.mod = isMod;
       socket.join(room);
 
       const others = roster(room).filter((p) => p.id !== socket.id);
-      socket.to(room).emit("peer-joined", { id: socket.id, name, muted: true, ptt: true });
-      cb?.({ ok: true, id: socket.id, room, peers: others, maxPeers: MAX_PEERS });
+      socket.to(room).emit("peer-joined", {
+        id: socket.id,
+        name,
+        muted: true,
+        ptt: true,
+        role: isMod ? "mod" : "phone",
+      });
+      emitBoard();
+      cb?.({ ok: true, id: socket.id, room, peers: others, maxPeers: MAX_PEERS, role: isMod ? "mod" : "phone" });
     } catch (err) {
       cb?.({ ok: false, error: String(err.message || err) });
     }
@@ -163,12 +219,30 @@ io.on("connection", (socket) => {
     if (!meta) return;
     if (typeof muted === "boolean") meta.muted = muted;
     if (typeof ptt === "boolean") meta.ptt = ptt;
+    if (typeof speaking === "boolean") meta.speaking = speaking;
     socket.to(room).emit("peer-state", {
       id: socket.id,
       muted: meta.muted,
       ptt: meta.ptt,
-      speaking: !!speaking,
+      speaking: meta.speaking,
+      name: meta.name,
     });
+    emitBoard();
+  });
+
+  socket.on("kick", ({ id } = {}, cb) => {
+    if (!socket.data.mod) {
+      cb?.({ ok: false, error: "mod only" });
+      return;
+    }
+    const target = id && io.sockets.sockets.get(id);
+    if (!target) {
+      cb?.({ ok: false, error: "not found" });
+      return;
+    }
+    target.emit("kicked", { reason: "Removed by desk" });
+    target.disconnect(true);
+    cb?.({ ok: true });
   });
 
   socket.on("leave", () => leave(socket));
@@ -179,6 +253,7 @@ httpsServer.listen(HTTPS_PORT, "0.0.0.0", () => {
   console.log(`Web Intercom HTTPS  https://0.0.0.0:${HTTPS_PORT}`);
   for (const ip of lanIps()) {
     console.log(`  phone URL         https://${ip}:${HTTPS_PORT}`);
+    console.log(`  desk monitor      https://${ip}:${HTTPS_PORT}/mod`);
   }
 });
 

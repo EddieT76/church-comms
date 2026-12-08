@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Church Comms — Desk</title>
+  <link rel="stylesheet" href="/mod.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Church Comms</h1>
+      <p id="url" class="muted">Desk monitor</p>
+    </div>
+    <div class="listen">
+      <span id="listen-state">Not listening</span>
+      <button id="stop-listen" type="button" hidden>Stop listen</button>
+    </div>
+  </header>
+  <section class="hero">
+    <div>
+      <p class="muted">Who’s talking</p>
+      <p id="now">Nobody talking</p>
+    </div>
+    <img id="qr" alt="Join QR" />
+  </section>
+  <section id="channels" class="channels"></section>
+  <audio id="remote" autoplay playsinline></audio>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/mod.js"></script>
+</body>
+</html>
