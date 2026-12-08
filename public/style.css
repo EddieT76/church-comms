@@ -1,0 +1,71 @@
+:root {
+  color-scheme: dark;
+  --bg: #11140f;
+  --fg: #f4f1ea;
+  --muted: #b7b3a8;
+  --accent: #c4f25a;
+  --card: #1c2118;
+  --err: #ff8a80;
+  --talk: #ff6b2c;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font: 18px/1.4 system-ui, sans-serif;
+}
+.screen {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+}
+h1 { font-size: 1.8rem; margin: 0 0 0.35rem; }
+.lede, .hint, #status, #open-note { color: var(--muted); }
+label { display: block; margin: 0.9rem 0 0.4rem; font-size: 0.9rem; color: var(--muted); }
+input[type="text"], input:not([type]), input[type="search"] {
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.75rem 0.8rem;
+  border: 1px solid #3a4033;
+  border-radius: 0.6rem;
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+}
+.mode { border: 1px solid #3a4033; border-radius: 0.7rem; margin: 1rem 0; padding: 0.6rem 0.8rem; }
+.choice { display: flex; gap: 0.5rem; align-items: center; margin: 0.35rem 0; color: var(--fg); }
+button {
+  width: 100%;
+  margin-top: 0.7rem;
+  padding: 0.95rem 1rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: var(--accent);
+  color: #11140f;
+  font: 700 1.05rem/1 system-ui, sans-serif;
+}
+button.ghost { background: #2a3124; color: var(--fg); font-weight: 600; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.err { color: var(--err); }
+header { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; }
+header button { width: auto; margin: 0; padding: 0.5rem 0.8rem; }
+.pill { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: #2a3124; font-size: 0.8rem; color: var(--accent); }
+#peers { list-style: none; padding: 0; margin: 1rem 0; }
+#peers li {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0.7rem 0.8rem; margin: 0.4rem 0; background: var(--card); border-radius: 0.6rem;
+}
+#peers li.speaking { outline: 2px solid var(--accent); }
+#ptt {
+  min-height: 9.5rem;
+  font-size: 1.4rem;
+  background: #2a3124;
+  color: var(--fg);
+  user-select: none;
+  touch-action: none;
+}
+#ptt.hot { background: var(--talk); color: #fff; }
+#qr { display: block; width: 10rem; margin: 1rem auto 0; background: #fff; padding: 0.4rem; border-radius: 0.5rem; }
+.hint { font-size: 0.85rem; }

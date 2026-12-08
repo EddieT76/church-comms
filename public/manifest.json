@@ -1,0 +1,8 @@
+{
+  "name": "Church Comms",
+  "short_name": "Comms",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#11140f",
+  "theme_color": "#11140f"
+}

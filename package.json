@@ -1,0 +1,20 @@
+{
+  "name": "web-intercom",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted browser intercom — mic + speaker, multiple phones",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "cert": "node scripts/gen-cert.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@jitsi/rnnoise-wasm": "^0.2.1",
+    "express": "^5.1.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  }
+}

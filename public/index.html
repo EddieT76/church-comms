@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#11140f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Church Comms</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main id="lobby" class="screen">
+    <h1>Church Comms</h1>
+    <p class="lede">Walkie-talkie over Wi‑Fi. Same room = you hear each other.</p>
+    <label>Your name
+      <input id="name" autocomplete="nickname" maxlength="32" placeholder="e.g. Sound, Ushers, Kids" />
+    </label>
+    <label>Channel
+      <input id="room" maxlength="32" value="event" />
+    </label>
+    <fieldset class="mode">
+      <legend>Talk mode</legend>
+      <label class="choice"><input type="radio" name="mode" value="ptt" checked /> Push to talk</label>
+      <label class="choice"><input type="radio" name="mode" value="open" /> Open mic</label>
+    </fieldset>
+    <label class="choice"><input id="filter" type="checkbox" checked /> Noise filter (hall / crowd)</label>
+    <button id="join" type="button">Join channel</button>
+    <p id="lobby-err" class="err" hidden></p>
+    <img id="qr" alt="QR to this page" hidden />
+    <p class="hint">Phones must use <strong>https://</strong>. First visit: accept the certificate warning (Android: Advanced → Proceed).</p>
+  </main>
+
+  <main id="talk" class="screen" hidden>
+    <header>
+      <div>
+        <strong id="who"></strong>
+        <span id="chan" class="pill"></span>
+      </div>
+      <button id="leave" type="button" class="ghost">Leave</button>
+    </header>
+    <ul id="peers"></ul>
+    <p id="status">Connecting…</p>
+    <button id="ptt" type="button" hidden>Hold to talk</button>
+    <p id="open-note" hidden>Mic is live. Mute below if you need quiet.</p>
+    <div class="row">
+      <button id="mute" type="button">Mute</button>
+      <button id="spk" type="button">Speaker on</button>
+    </div>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

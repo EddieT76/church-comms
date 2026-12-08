@@ -1,0 +1,15 @@
+[Unit]
+Description=Church Comms walkie-talkie
+After=network.target
+
+[Service]
+WorkingDirectory=/home/comms/web-intercom
+Environment=PATH=/home/comms/.local/node/bin:/usr/bin
+Environment=HTTPS_PORT=8443
+Environment=HTTP_PORT=3080
+ExecStart=/home/comms/.local/node/bin/node /home/comms/web-intercom/server.js
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
