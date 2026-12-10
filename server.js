@@ -137,7 +137,14 @@ function emitBoard() {
   io.to("mods").emit("board", boardPayload());
 }
 
-function leave(socket) {
+// Connection log for troubleshooting. Short socket ID and channel only:
+// no IPs or phone names, so the log is safe to share.
+function log(event, socket, extra = "") {
+  const t = new Date().toISOString().replace("T", " ").slice(0, 19);
+  console.log(`${t} ${event.padEnd(10)} ${socket.id.slice(0, 6)} ${extra}`.trimEnd());
+}
+
+function leave(socket, reason = "left") {
   const room = socket.data.room;
   if (!room) return;
   const members = rooms.get(room);
@@ -145,6 +152,7 @@ function leave(socket) {
     members.delete(socket.id);
     if (members.size === 0) rooms.delete(room);
   }
+  log("leave", socket, `channel=${room} reason=${reason} now=${members?.size || 0}`);
   socket.to(room).emit("peer-left", { id: socket.id });
   socket.leave(room);
   socket.data.room = null;
@@ -175,6 +183,7 @@ io.on("connection", (socket) => {
       const existing = rooms.get(room) || new Map();
       const phones = [...existing.values()].filter((m) => m.role !== "mod").length;
       if (!isMod && phones >= MAX_PEERS) {
+        log("full", socket, `channel=${room}`);
         cb?.({ ok: false, error: `Room full (${MAX_PEERS} devices max)` });
         return;
       }
@@ -193,6 +202,7 @@ io.on("connection", (socket) => {
       socket.data.name = name;
       socket.data.mod = isMod;
       socket.join(room);
+      log("join", socket, `channel=${room} role=${isMod ? "desk" : "phone"} now=${existing.size}`);
 
       const others = roster(room).filter((p) => p.id !== socket.id);
       socket.to(room).emit("peer-joined", {
@@ -250,7 +260,10 @@ io.on("connection", (socket) => {
   });
 
   socket.on("leave", () => leave(socket));
-  socket.on("disconnect", () => leave(socket));
+  socket.on("disconnect", (reason) => {
+    if (socket.data.room) leave(socket, reason.replace(/ /g, "-"));
+    else log("disconnect", socket, `reason=${reason.replace(/ /g, "-")}`);
+  });
 });
 
 httpsServer.listen(HTTPS_PORT, "0.0.0.0", () => {

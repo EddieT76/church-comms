@@ -15,6 +15,9 @@
   let selfId = "";
   let room = "event";
   let displayName = "";
+  let joined = false;
+  let wakeLock = null;
+  let soundBlocked = false;
 
   const saved = JSON.parse(localStorage.getItem("church-comms") || "{}");
   if (saved.name) $("name").value = saved.name;
@@ -80,40 +83,86 @@
 
     setMic(!pttMode);
     micLive = !pttMode;
+    joined = false;
 
+    socket?.close();
     socket = io({ transports: ["websocket"] });
-    socket.on("connect_error", () => showErr("Could not reach the comms server."));
+    socket.on("connect", sendJoin);
+    socket.on("connect_error", () => {
+      if (joined) setStatus("Reconnecting…", true);
+      else showErr("Could not reach the comms server. Still trying…");
+    });
+    socket.on("disconnect", (reason) => {
+      // The server already dropped us from the channel. Clear the dead calls;
+      // socket.io reconnects by itself and "connect" rejoins.
+      for (const id of [...peers.keys()]) removePeer(id);
+      if (reason === "io server disconnect" || reason === "io client disconnect") return;
+      setStatus("Reconnecting…", true);
+    });
     socket.on("kicked", () => {
       leave();
       showErr("Removed from the channel by the desk.");
     });
     socket.on("signal", onSignal);
-    socket.on("peer-joined", (p) => addPeer(p.id, p.name, true));
+    // Only the phone that joins sends offers. Existing phones wait for them,
+    // so both sides never offer at once.
+    socket.on("peer-joined", (p) => addPeer(p.id, p.name, false));
     socket.on("peer-left", (p) => removePeer(p.id));
     socket.on("peer-state", onPeerState);
+  }
 
-    socket.emit("join", { room, name: displayName }, async (res) => {
+  function sendJoin() {
+    const s = socket;
+    s.emit("join", { room, name: displayName }, (res) => {
+      if (s !== socket) return;
       if (!res?.ok) {
-        showErr(res?.error || "Join failed");
-        stopLocal();
-        socket.close();
+        const msg = res?.error || "Join failed";
+        leave();
+        showErr(msg);
         return;
       }
+      const first = !joined;
+      joined = true;
       selfId = res.id;
-      $("lobby").hidden = true;
-      $("talk").hidden = false;
-      $("who").textContent = displayName;
-      $("chan").textContent = room;
-      $("ptt").hidden = !pttMode;
-      $("open-note").hidden = pttMode;
-      $("status").textContent = filterOn
-        ? "Connected · noise filter on"
-        : "Connected · noise filter off";
+      $("lobby-err").hidden = true;
+      if (first) {
+        $("lobby").hidden = true;
+        $("talk").hidden = false;
+        $("who").textContent = displayName;
+        $("chan").textContent = room;
+        $("ptt").hidden = !pttMode;
+        $("open-note").hidden = pttMode;
+      }
+      setStatus(filterOn ? "Connected · noise filter on" : "Connected · noise filter off");
       renderPeers();
-      socket.emit("state", { muted: pttMode, ptt: pttMode, speaking: !pttMode });
+      const talking = pttMode ? false : micLive;
+      socket.emit("state", { muted: !talking, ptt: pttMode, speaking: talking });
       for (const p of res.peers || []) addPeer(p.id, p.name, true);
+      keepAwake();
     });
   }
+
+  function setStatus(text, warn = false) {
+    $("status").textContent = text;
+    $("status").classList.toggle("warn", warn);
+  }
+
+  // Stop the screen locking while connected. A locked phone drops off the channel.
+  async function keepAwake() {
+    if (!joined || document.visibilityState !== "visible" || wakeLock) return;
+    try {
+      wakeLock = await navigator.wakeLock?.request("screen");
+      wakeLock?.addEventListener("release", () => {
+        wakeLock = null;
+      });
+    } catch {
+      /* not supported or refused; nothing else to do */
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") keepAwake();
+  });
 
   async function openMic(wantFilter) {
     rawStream = await navigator.mediaDevices.getUserMedia({
@@ -229,20 +278,31 @@
       if (e.candidate) socket.emit("signal", { to: id, data: { candidate: e.candidate } });
     };
     pc.ontrack = (e) => attachRemote(id, e.streams[0] || new MediaStream([e.track]));
+    meta.offerer = offer;
     pc.onconnectionstatechange = () => {
-      if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
-        if (pc.connectionState === "failed") pc.restartIce();
-      }
+      clearTimeout(meta.repairTimer);
+      if (pc.connectionState === "failed") repair(id);
+      // "disconnected" often recovers by itself; repair only if it sticks.
+      if (pc.connectionState === "disconnected") meta.repairTimer = setTimeout(() => repair(id), 5000);
       renderPeers();
     };
     renderPeers();
     if (offer) negotiate(id);
   }
 
-  async function negotiate(id) {
+  // Restart the call link. Only the side that made the original offer does it,
+  // so the two phones don't both restart at once.
+  function repair(id) {
+    const meta = peers.get(id);
+    if (!meta || !meta.offerer || !socket?.connected) return;
+    if (!["failed", "disconnected"].includes(meta.pc.connectionState)) return;
+    negotiate(id, true).catch((err) => console.warn("repair", err));
+  }
+
+  async function negotiate(id, iceRestart = false) {
     const meta = peers.get(id);
     if (!meta) return;
-    const offer = await meta.pc.createOffer();
+    const offer = await meta.pc.createOffer({ iceRestart });
     await meta.pc.setLocalDescription(offer);
     socket.emit("signal", { to: id, data: { sdp: meta.pc.localDescription } });
   }
@@ -287,11 +347,23 @@
     }
     el.srcObject = stream;
     el.muted = !speakerOn;
-    el.play().catch(() => {});
+    el.play().catch(() => {
+      // iPhones block sound that starts without a tap. Ask for one.
+      soundBlocked = true;
+      setStatus("Tap anywhere to turn on sound", true);
+    });
   }
+
+  document.addEventListener("pointerdown", () => {
+    if (!soundBlocked) return;
+    soundBlocked = false;
+    for (const el of remoteAudio.values()) el.play().catch(() => {});
+    if (socket?.connected) setStatus(filterOn ? "Connected · noise filter on" : "Connected · noise filter off");
+  });
 
   function removePeer(id) {
     const meta = peers.get(id);
+    clearTimeout(meta?.repairTimer);
     meta?.pc.close();
     peers.delete(id);
     const el = remoteAudio.get(id);
@@ -343,6 +415,9 @@
   }
 
   function leave() {
+    joined = false;
+    wakeLock?.release().catch(() => {});
+    wakeLock = null;
     socket?.emit("leave");
     socket?.close();
     socket = null;

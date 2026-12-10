@@ -49,6 +49,7 @@ button {
 button.ghost { background: #2a3124; color: var(--fg); font-weight: 600; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .err { color: var(--err); }
+#status.warn { color: var(--err); font-weight: 600; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; }
 header button { width: auto; margin: 0; padding: 0.5rem 0.8rem; }
 .pill { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: #2a3124; font-size: 0.8rem; color: var(--accent); }
