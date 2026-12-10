@@ -46,9 +46,13 @@ app.use(express.json({ limit: "32kb" }));
 app.use(express.static(PUBLIC, { extensions: ["html"] }));
 
 async function infoPayload(req) {
-  const host = (req.headers.host || "").split(":")[0] || lanIps()[0] || "localhost";
-  const urls = [`https://${host}:${HTTPS_PORT}`, ...lanIps().map((ip) => `https://${ip}:${HTTPS_PORT}`)];
-  const unique = [...new Set(urls)];
+  // Phones can't use loopback addresses, so never put them in the QR.
+  // The Pi's own desk window connects via 127.0.0.1.
+  const reqHost = (req.headers.host || "").replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
+  const isLoopback = !reqHost || reqHost === "localhost" || reqHost === "::1" || reqHost.startsWith("127.");
+  const hosts = [...(isLoopback ? [] : [reqHost]), ...lanIps()];
+  if (hosts.length === 0) hosts.push("localhost");
+  const unique = [...new Set(hosts.map((h) => `https://${h}:${HTTPS_PORT}`))];
   const qr = await QRCode.toDataURL(unique[0], { margin: 1, width: 360 });
   return {
     name: "church-comms",
